@@ -28,8 +28,15 @@ static GPBMessage *ytl_parse(NSData *data) {
 static void ytl_forEachLengthDelimited(GPBMessage *message, void (^block)(int32_t number, NSData *data)) {
     if (!message)
         return;
-    if ([message respondsToSelector:@selector(unknownFields)]) {
-        for (GPBUnknownField *field in message.unknownFields.sortedFields) {
+    // Old protobuf exposed GPBUnknownFields as a GPBUnknownFieldSet with
+    // -sortedFields; the current API makes GPBUnknownFields an
+    // NSFastEnumeration instead. Pick whichever the runtime provides.
+    id unknownFields = message.unknownFields;
+    if (unknownFields) {
+        id fields = [unknownFields respondsToSelector:@selector(sortedFields)]
+            ? [unknownFields sortedFields]
+            : unknownFields;
+        for (GPBUnknownField *field in fields) {
             for (NSData *data in field.lengthDelimitedList)
                 block(field.number, data);
         }
