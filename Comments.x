@@ -21,6 +21,14 @@ static YTInMemoryEntityStoreV2 *(*InjectYTInMemoryEntityStore)(void);
 - (void)handleTap:(UITapGestureRecognizer *)gesture;
 @end
 
+// Older protobuf runtimes return a GPBUnknownFieldSet from -unknownFields and
+// expose -sortedFields. The current GPBUnknownFields header replaced that with
+// NSFastEnumeration and no longer declares the selector, so declare it here
+// instead of calling it through objc_msgSend (which also needs objc/message.h).
+@protocol YTLLegacyUnknownFieldSet <NSObject>
+- (NSArray<GPBUnknownField *> *)sortedFields;
+@end
+
 static GPBMessage *ytl_parse(NSData *data) {
     return data.length ? [%c(GPBMessage) parseFromData:data error:nil] : nil;
 }
@@ -33,15 +41,9 @@ static void ytl_forEachLengthDelimited(GPBMessage *message, void (^block)(int32_
     // NSFastEnumeration instead. Pick whichever the runtime provides.
     id unknownFields = message.unknownFields;
     if (unknownFields) {
-        // The legacy GPBUnknownFieldSet exposed -sortedFields, but the current
-        // GPBUnknownFields is an NSFastEnumeration. Send sortedFields through
-        // objc_msgSend so this compiles even when the header no longer
-        // declares it (the -Werror build treats a direct call as an error).
         id fields = unknownFields;
-        SEL sortedFieldsSelector = NSSelectorFromString(@"sortedFields");
-        if ([unknownFields respondsToSelector:sortedFieldsSelector]) {
-            id (*sendSortedFields)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
-            fields = sendSortedFields(unknownFields, sortedFieldsSelector);
+        if ([unknownFields respondsToSelector:@selector(sortedFields)]) {
+            fields = [(id<YTLLegacyUnknownFieldSet>)unknownFields sortedFields];
         }
         for (GPBUnknownField *field in fields) {
             for (NSData *data in field.lengthDelimitedList)
