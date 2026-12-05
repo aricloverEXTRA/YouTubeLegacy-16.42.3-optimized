@@ -33,9 +33,16 @@ static void ytl_forEachLengthDelimited(GPBMessage *message, void (^block)(int32_
     // NSFastEnumeration instead. Pick whichever the runtime provides.
     id unknownFields = message.unknownFields;
     if (unknownFields) {
-        id fields = [unknownFields respondsToSelector:@selector(sortedFields)]
-            ? [unknownFields sortedFields]
-            : unknownFields;
+        // The legacy GPBUnknownFieldSet exposed -sortedFields, but the current
+        // GPBUnknownFields is an NSFastEnumeration. Send sortedFields through
+        // objc_msgSend so this compiles even when the header no longer
+        // declares it (the -Werror build treats a direct call as an error).
+        id fields = unknownFields;
+        SEL sortedFieldsSelector = NSSelectorFromString(@"sortedFields");
+        if ([unknownFields respondsToSelector:sortedFieldsSelector]) {
+            id (*sendSortedFields)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+            fields = sendSortedFields(unknownFields, sortedFieldsSelector);
+        }
         for (GPBUnknownField *field in fields) {
             for (NSData *data in field.lengthDelimitedList)
                 block(field.number, data);
