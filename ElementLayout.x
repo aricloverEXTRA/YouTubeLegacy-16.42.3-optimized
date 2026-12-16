@@ -1,7 +1,7 @@
 #import "TweakHeader.h"
 
 static const uint64_t kYTLLayoutHash = 0x0a0f4584;
-static const int kYTLRewriteLimit = 48;
+enum { kYTLRewriteLimit = 48 };
 
 typedef struct {
     size_t offset;
