@@ -14,13 +14,20 @@
 
 #pragma mark - Fix You tab avatar not displaying
 
+static YTIcon ytlFirstIconType(GPBUInt64Array *values) {
+    return values.count ? (YTIcon)[values valueAtIndex:0] : 0;
+}
+
 static YTIcon getIconType(YTIIcon *self) {
     YTIcon iconType = self.iconType;
     if (iconType) return iconType;
-    if ([self respondsToSelector:@selector(unknownFields)])
-        return [[[self.unknownFields getField:1].varintList yt_numberAtIndex:0] intValue];
+    if ([self respondsToSelector:@selector(unknownFields)]) {
+        GPBUnknownField *field = [self.unknownFields getField:1];
+        return ytlFirstIconType(field.varintList);
+    }
     GPBUnknownFields *fields = [[%c(GPBUnknownFields) alloc] initFromMessage:self];
-    return [[[[fields fields:1] firstObject].varintList yt_numberAtIndex:0] intValue];
+    GPBUnknownField *field = [[fields fields:1] firstObject];
+    return ytlFirstIconType(field.varintList);
 }
 
 static YTIcon normalizeIconType(YTIcon iconType) {
@@ -73,7 +80,7 @@ static void setYouTabIcon(YTPivotBarItemView *self, YTIPivotBarItemRenderer *ren
         imageURL = [renderer.thumbnail.thumbnailsArray firstObject].URL;
     } @catch (id ex) {
         GPBMessage *message = [[renderer messageForFieldNumber:15] messageForFieldNumber:1];
-        GPBUnknownFieldSet *unknownFields = [message unknownFields];
+        GPBUnknownFields *unknownFields = [message unknownFields];
         GPBUnknownField *field = [unknownFields getField:1];
         NSData *data = [field.lengthDelimitedList firstObject];
         imageURL = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
